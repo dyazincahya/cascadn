@@ -73,6 +73,7 @@ const GITHUB_PAGE = /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s]+)\/(?
 const GITHUB_RAW_HOST = /^https?:\/\/raw\.githubusercontent\.com\/([^/\s]+)\/([^/\s]+)\/(.+)$/i;
 const JSDELIVR_GH = /^https?:\/\/cdn\.jsdelivr\.net\/gh\/([^/\s]+)\/([^/@\s]+)(?:@([^/\s]+))?\/(.+)$/i;
 const STATICALLY_GH = /^https?:\/\/cdn\.statically\.io\/gh\/([^/\s]+)\/([^/@\s]+)(?:@([^/\s]+))?\/(.+)$/i;
+const GITHACK_GH = /^https?:\/\/raw\.githack\.com\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)\/(.+)$/i;
 
 /**
  * Menormalkan berbagai bentuk input GitHub menjadi deskriptor sumber kanonik.
@@ -108,6 +109,10 @@ export function parseSource(input) {
   }
 
   if ((match = cleaned.match(STATICALLY_GH))) {
+    return finalize({ owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
+  }
+
+  if ((match = cleaned.match(GITHACK_GH))) {
     return finalize({ owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
   }
 

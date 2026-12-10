@@ -1,7 +1,13 @@
 // Contoh 4: konfigurasi lanjutan — provider kustom, urutan fallback, header, retry.
 // Jalankan: node examples/04-custom-provider.mjs
 
-import { createClient } from "cascadn";
+import {
+  createClient,
+  PROVIDER_JSDELIVR,
+  PROVIDER_STATICALLY,
+  PROVIDER_GITHACK,
+  PROVIDER_GITHUB_RAW,
+} from "cascadn";
 
 const GITHUB_URL =
   "https://github.com/dyazincahya/iqro-json/blob/main/hijaiyah-letters.json";
@@ -16,8 +22,14 @@ const unpkgGh = {
 };
 
 const client = createClient({
-  // urutan prioritas fallback sepenuhnya bisa diatur
-  providers: ["jsdelivr", "statically", unpkgGh, "github-raw"],
+  // urutan prioritas fallback sepenuhnya bisa diatur menggunakan konstanta
+  providers: [
+    PROVIDER_JSDELIVR,
+    PROVIDER_GITHACK,
+    PROVIDER_GITHUB_RAW,
+    PROVIDER_STATICALLY,
+    unpkgGh,
+  ],
   timeout: 5000,
   retries: 1,
   retryDelay: 200,
@@ -25,7 +37,7 @@ const client = createClient({
   cacheTTL: 30_000,
 });
 
-console.log("1) urutan provider yang dikonfigurasi");
+console.log("1) urutan provider yang dikonfigurasi (Global)");
 for (const item of client.buildCdnUrls(GITHUB_URL)) {
   console.log(`   [${item.id}] ${item.cdnUrl}`);
 }
@@ -39,7 +51,7 @@ console.log(`   attempts         : ${res.attempts.map((a) => `${a.provider}:${a.
 // 3. Ubah urutan fallback hanya untuk satu pemanggilan
 console.log("\n3) override urutan per pemanggilan (GitHub Raw didahulukan)");
 const rawFirst = await client.fetchJson(GITHUB_URL, {
-  providers: ["github-raw", "jsdelivr"],
+  providers: [PROVIDER_GITHUB_RAW, PROVIDER_JSDELIVR],
   skipCache: true,
 });
 console.log(`   provider terpakai: ${rawFirst.provider}`);

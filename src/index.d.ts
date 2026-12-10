@@ -126,7 +126,7 @@ export interface CacheAdapter {
 }
 
 export interface ClientOptions {
-  /** Daftar & urutan provider. Default: ["jsdelivr", "statically", "github-raw"]. */
+  /** Daftar & urutan provider. Default: ["jsdelivr", "statically", "githack", "github-raw"]. */
   providers?: Array<string | ProviderDefinition>;
   /** Batas waktu per request (ms). Default 10000; isi 0 untuk menonaktifkan. */
   timeout?: number;
@@ -201,6 +201,11 @@ export declare const providers: Record<string, ProviderDefinition>;
 /** Urutan fallback default. */
 export declare const DEFAULT_PROVIDER_ORDER: string[];
 
+export declare const PROVIDER_JSDELIVR: "jsdelivr";
+export declare const PROVIDER_STATICALLY: "statically";
+export declare const PROVIDER_GITHACK: "githack";
+export declare const PROVIDER_GITHUB_RAW: "github-raw";
+
 /** Normalisasi URL/objek menjadi deskriptor sumber GitHub. */
 export declare function parseSource(input: SourceInput): CDNSource;
 
@@ -244,6 +249,10 @@ declare const cascadn: {
   resolveProviders: typeof resolveProviders;
   providers: typeof providers;
   DEFAULT_PROVIDER_ORDER: typeof DEFAULT_PROVIDER_ORDER;
+  PROVIDER_JSDELIVR: typeof PROVIDER_JSDELIVR;
+  PROVIDER_STATICALLY: typeof PROVIDER_STATICALLY;
+  PROVIDER_GITHACK: typeof PROVIDER_GITHACK;
+  PROVIDER_GITHUB_RAW: typeof PROVIDER_GITHUB_RAW;
   MemoryCache: typeof MemoryCache;
   CDNError: typeof CDNError;
   ParseError: typeof ParseError;

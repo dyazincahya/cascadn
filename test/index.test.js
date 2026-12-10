@@ -44,6 +44,14 @@ test("parseSource: jsDelivr dan Statically", () => {
   assert.equal(parseSource("https://cdn.statically.io/gh/user/repo@v2/y.json").path, "y.json");
 });
 
+test("parseSource: GitHack", () => {
+  const source = parseSource("https://raw.githack.com/user/repo/v3/z.json");
+  assert.equal(source.owner, "user");
+  assert.equal(source.repo, "repo");
+  assert.equal(source.ref, "v3");
+  assert.equal(source.path, "z.json");
+});
+
 test("parseSource: input objek selalu punya githubUrl", () => {
   const source = parseSource({ owner: "user", repo: "repo", branch: "dev", path: "a.json" });
   assert.equal(source.ref, "dev");
@@ -64,11 +72,12 @@ test("parseSource: sumber tidak valid", () => {
 
 test("buildCdnUrls: urutan default dan format URL", () => {
   const urls = buildCdnUrls(GH_URL);
-  assert.deepEqual(urls.map((u) => u.id), ["jsdelivr", "statically", "github-raw"]);
+  assert.deepEqual(urls.map((u) => u.id), ["jsdelivr", "statically", "githack", "github-raw"]);
   assert.equal(urls[0].cdnUrl, "https://cdn.jsdelivr.net/gh/user/repo@main/data/file.json");
   assert.equal(urls[1].cdnUrl, "https://cdn.statically.io/gh/user/repo@main/data/file.json");
+  assert.equal(urls[2].cdnUrl, "https://raw.githack.com/user/repo/main/data/file.json");
   assert.equal(
-    urls[2].cdnUrl,
+    urls[3].cdnUrl,
     "https://raw.githubusercontent.com/user/repo/refs/heads/main/data/file.json",
   );
 });
@@ -131,7 +140,7 @@ test("fetchJson: fallback ke GitHub Raw saat dua CDN gagal", async () => {
   const result = await client.fetchJson(GH_URL);
   assert.equal(result.provider, "github-raw");
   assert.deepEqual(result.data, { from: "raw" });
-  assert.equal(result.attempts.length, 3);
+  assert.equal(result.attempts.length, 4);
 });
 
 test("fetchJson: JSON tidak valid memicu fallback", async () => {
@@ -185,7 +194,7 @@ test("fetchJson: semua provider gagal melempar FetchError", async () => {
     () => client.fetchJson(GH_URL),
     (error) => {
       assert.ok(error instanceof FetchError);
-      assert.equal(error.attempts.length, 3);
+      assert.equal(error.attempts.length, 4);
       assert.equal(error.source.owner, "user");
       return true;
     },
@@ -338,7 +347,7 @@ test("json: envelope dikembalikan saat semua provider invalid JSON", async () =>
 
   assert.equal(result.ok, false);
   assert.equal(result.data, null);
-  assert.equal(result.attempts.length, 3);
+  assert.equal(result.attempts.length, 4);
   assert.ok(result.attempts.every((attempt) => attempt.invalidJson === true));
   // Pesan detail per percobaan tetap memuat cuplikan body.
   assert.match(result.attempts[0].error, /JSON tidak valid/);

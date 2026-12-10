@@ -15,10 +15,10 @@
   <a href="https://www.typescriptlang.org"><img alt="TypeScript types" src="https://img.shields.io/npm/types/cascadn?style=flat-square&amp;color=3178c6"></a>
 </p>
 
-A library that converts GitHub URLs into **CDN links** (jsDelivr, Statically, GitHub Raw) and fetches the JSON with **automatic fallback** and caching:
+A library that converts GitHub URLs into **CDN links** (jsDelivr, Statically, GitHack, GitHub Raw) and fetches the JSON with **automatic fallback** and caching:
 
 ```
-jsDelivr  ->  Statically  ->  GitHub Raw
+jsDelivr  ->  Statically  ->  GitHack  ->  GitHub Raw
 ```
 
 If one CDN fails (HTTP error, timeout, network failure, or a non-JSON response), the library automatically tries the next one. The final result is parsed JSON, along with information about which provider served it.
@@ -59,30 +59,28 @@ npm install cascadn
 ## Quick Start
 
 ```js
-import { fetchJson, fetchJsonData, buildCdnUrls } from "cascadn";
+import {
+  fetchJson,
+  fetchJsonData,
+  buildCdnUrls,
+  PROVIDER_JSDELIVR,
+  PROVIDER_GITHACK,
+} from "cascadn";
 
 // 1. Fetch JSON with automatic fallback
 const res = await fetchJson(
   "https://github.com/dyazincahya/iqro-json/blob/main/hijaiyah-letters.json",
 );
 
-// HTTP/network failures throw FetchError; unrepairable JSON returns ok: false
-if (!res.ok) throw new Error(res.message);
-
-console.log(res.provider); // "jsdelivr" (or "statically" / "github-raw")
-console.log(res.data);     // the parsed JSON content
-console.log(res.cdnUrl);   // the CDN URL actually used
+// ...
 
 // 2. When you only need the data
 const data = await fetchJsonData("https://github.com/user/repo/blob/main/data.json");
 
-// 3. When you only need the list of CDN URLs (no request)
-buildCdnUrls("https://github.com/user/repo/blob/main/data.json");
-// [
-//   { id: "jsdelivr",   name: "jsDelivr",   cdnUrl: "https://cdn.jsdelivr.net/gh/user/repo@main/data.json" },
-//   { id: "statically", name: "Statically", cdnUrl: "https://cdn.statically.io/gh/user/repo@main/data.json" },
-//   { id: "github-raw", name: "GitHub Raw", cdnUrl: "https://raw.githubusercontent.com/user/repo/refs/heads/main/data.json" }
-// ]
+// 3. Customize priority order per call using constants
+buildCdnUrls("https://github.com/user/repo/blob/main/data.json", {
+  providers: [PROVIDER_GITHACK, PROVIDER_JSDELIVR]
+});
 ```
 
 ## Response Shape
@@ -150,7 +148,7 @@ The repair pass runs first and automatically. Only if a body is **still** invali
   "cached": false,
   "shared": false,
   "fetchedAt": "2026-11-05T10:00:00.000Z",
-  "message": "The response body is not valid JSON and could not be repaired. Tried providers: jsdelivr, statically, github-raw. See attempts[].error for a snippet of each response body."
+  "message": "The response body is not valid JSON and could not be repaired. Tried providers: jsdelivr, statically, githack, github-raw. See attempts[].error for a snippet of each response body."
 }
 ```
 
@@ -209,6 +207,7 @@ parseSource("https://raw.githubusercontent.com/user/repo/main/data.json");
 parseSource("https://raw.githubusercontent.com/user/repo/refs/heads/main/data.json");
 parseSource("https://cdn.jsdelivr.net/gh/user/repo@main/data.json");
 parseSource("https://cdn.statically.io/gh/user/repo@main/data.json");
+parseSource("https://raw.githack.com/user/repo/main/data.json");
 
 // or an object
 parseSource({ owner: "user", repo: "repo", ref: "main", path: "data.json" });
@@ -219,31 +218,33 @@ parseSource({ user: "user", repo: "repo", branch: "dev", path: "a.json" }); // a
 
 ## Configuration
 
-Use `createClient()` for configuration reused across calls. Every option is optional; the values below are examples of overrides, not the defaults (see the table underneath):
+Use `createClient()` for configuration reused across calls. You can use provider constants to set the priority order:
 
 ```js
-import { createClient } from "cascadn";
+import {
+  createClient,
+  PROVIDER_JSDELIVR,
+  PROVIDER_GITHACK,
+  PROVIDER_GITHUB_RAW,
+  PROVIDER_STATICALLY
+} from "cascadn";
 
 const client = createClient({
-  providers: ["jsdelivr", "statically", "github-raw"], // fallback priority order
-  timeout: 8000,             // per-request time limit (ms), 0 = no limit
-  retries: 1,                // retries per provider for network/5xx errors
-  retryDelay: 300,           // delay between retries (ms)
-  headers: { Accept: "application/json" },
-  cache: true,               // default true
-  cacheTTL: 10 * 60 * 1000,  // cache lifetime 10 minutes
-  cacheMax: 200,             // maximum cache entries
+  // Global priority order
+  providers: [
+    PROVIDER_JSDELIVR,
+    PROVIDER_GITHACK,
+    PROVIDER_GITHUB_RAW,
+    PROVIDER_STATICALLY
+  ],
+  timeout: 8000,
+  // ...
 });
-
-const res = await client.fetchJson("https://github.com/user/repo/blob/main/data.json");
-
-// Options can be overridden per call
-await client.fetchJson(url, { skipCache: true, timeout: 3000 });
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `providers` | `["jsdelivr", "statically", "github-raw"]` | Fallback order; accepts id strings or custom providers |
+| `providers` | `["jsdelivr", "statically", "githack", "github-raw"]` | Fallback order; accepts id strings or custom providers |
 | `timeout` | `10000` | Per-request time limit (ms); `0` disables it |
 | `retries` | `0` | Retries per provider (network/5xx/429 errors) |
 | `retryDelay` | `300` | Base delay between retries (ms), increases linearly |
@@ -472,6 +473,13 @@ Be aware that with `jsonRepair: false` such a body now yields an `ok: false` env
 | `FetchError.invalidJson` | thrown by `fetchJsonData()` |
 
 The cache key now also includes the repair mode. The cache is in-memory only, so there is nothing to migrate.
+
+### New in 2.1
+
+| Addition | Description |
+| --- | --- |
+| `githack` provider | Added support for `raw.githack.com` |
+| Provider Constants | Exported `PROVIDER_JSDELIVR`, `PROVIDER_STATICALLY`, `PROVIDER_GITHACK`, `PROVIDER_GITHUB_RAW` |
 
 ## License
 

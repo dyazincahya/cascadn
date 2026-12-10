@@ -1,7 +1,7 @@
 {
   "name": "cascadn",
-  "version": "2.0.0",
-  "description": "Convert GitHub URLs into CDN links (jsDelivr, Statically, GitHub Raw) and fetch the JSON with automatic fallback and caching.",
+  "version": "2.1.0",
+  "description": "Convert GitHub URLs into CDN links (jsDelivr, Statically, GitHack, GitHub Raw) and fetch the JSON with automatic fallback and caching.",
   "type": "module",
   "main": "./src/index.js",
   "module": "./src/index.js",

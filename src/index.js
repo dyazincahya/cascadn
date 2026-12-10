@@ -1,6 +1,14 @@
 import { createClient } from "./client.js";
 import { parseSource } from "./parse.js";
-import { PROVIDERS, DEFAULT_PROVIDER_ORDER, resolveProviders } from "./providers.js";
+import {
+  PROVIDERS,
+  DEFAULT_PROVIDER_ORDER,
+  resolveProviders,
+  PROVIDER_JSDELIVR,
+  PROVIDER_STATICALLY,
+  PROVIDER_GITHACK,
+  PROVIDER_GITHUB_RAW,
+} from "./providers.js";
 import { MemoryCache } from "./cache.js";
 import { CDNError, ParseError, FetchError } from "./errors.js";
 
@@ -22,7 +30,19 @@ export const buildCdnUrls = (input, options) => defaultClient.buildCdnUrls(input
 /** Kosongkan cache milik client default. */
 export const clearCache = () => defaultClient.clearCache();
 
-export { createClient, parseSource, resolveProviders, MemoryCache, CDNError, ParseError, FetchError };
+export {
+  createClient,
+  parseSource,
+  resolveProviders,
+  MemoryCache,
+  CDNError,
+  ParseError,
+  FetchError,
+  PROVIDER_JSDELIVR,
+  PROVIDER_STATICALLY,
+  PROVIDER_GITHACK,
+  PROVIDER_GITHUB_RAW,
+};
 export { PROVIDERS as providers, DEFAULT_PROVIDER_ORDER };
 
 const cascadn = {
@@ -35,6 +55,10 @@ const cascadn = {
   resolveProviders,
   providers: PROVIDERS,
   DEFAULT_PROVIDER_ORDER,
+  PROVIDER_JSDELIVR,
+  PROVIDER_STATICALLY,
+  PROVIDER_GITHACK,
+  PROVIDER_GITHUB_RAW,
   MemoryCache,
   CDNError,
   ParseError,
