@@ -1,17 +1,32 @@
-/** Hasil normalisasi input menjadi deskriptor sumber GitHub. */
-export interface CDNSource {
-  type: "github";
-  /** Pemilik repo (username/organisasi). */
-  owner: string;
-  /** Nama repo tanpa akhiran `.git`. */
-  repo: string;
-  /** Branch atau tag. */
-  ref: string;
-  /** Path file di dalam repo. */
-  path: string;
-  /** URL GitHub kanonik, selalu tersedia (juga saat input berupa objek). */
-  githubUrl: string;
-}
+/** Hasil normalisasi input menjadi deskriptor sumber CDN. */
+export type CDNSource =
+  | {
+      type: "github" | "gitlab" | "bitbucket";
+      owner: string;
+      repo: string;
+      ref: string;
+      path: string;
+      githubUrl?: string;
+    }
+  | {
+      type: "gist";
+      owner: string;
+      gistId: string;
+      commit: string;
+      path: string;
+    }
+  | {
+      type: "npm";
+      packageName: string;
+      version: string;
+      path: string;
+    }
+  | {
+      type: "wp-plugin" | "wp-theme";
+      project: string;
+      version: string;
+      path: string;
+    };
 
 /** Input yang diterima: URL (string) atau objek deskriptor. */
 export type SourceInput =
@@ -36,15 +51,31 @@ export interface CdnUrl {
   id: string;
   /** Nama tampilan provider, mis. "jsDelivr". */
   name: string;
+  /** Nama host tampilan, mis. "cdn.jsdelivr.net". */
+  displayName: string;
   /** URL CDN yang siap dipakai. */
   cdnUrl: string;
+  /** Limit ukuran file, mis. "20MB". */
+  maxSize: string;
+  /** Deskripsi singkat provider. */
+  description: string;
+  /** Keunggulan provider. */
+  pros: string[];
+  /** Kekurangan provider. */
+  cons: string[];
 }
 
 /** Definisi provider, dipakai untuk provider kustom. */
 export interface ProviderDefinition {
   id: string;
   name: string;
+  displayName: string;
   host?: string;
+  maxSize: string;
+  description: string;
+  pros: string[];
+  cons: string[];
+  supportedTypes?: string[];
   buildUrl: (source: CDNSource, options?: ClientOptions) => string;
 }
 
@@ -205,13 +236,16 @@ export declare const PROVIDER_JSDELIVR: "jsdelivr";
 export declare const PROVIDER_STATICALLY: "statically";
 export declare const PROVIDER_GITHACK: "githack";
 export declare const PROVIDER_GITHUB_RAW: "github-raw";
+export declare const PROVIDER_UNPKG: "unpkg";
+export declare const PROVIDER_ESM_RUN: "esm-run";
 
-/** Normalisasi URL/objek menjadi deskriptor sumber GitHub. */
+/** Normalisasi URL/objek menjadi deskriptor sumber CDN. */
 export declare function parseSource(input: SourceInput): CDNSource;
 
 /** Ubah daftar provider (id string / objek kustom) menjadi definisi provider. */
 export declare function resolveProviders(
   input?: string | Array<string | ProviderDefinition> | null,
+  source?: CDNSource,
 ): ProviderDefinition[];
 
 /** Buat client dengan konfigurasi sendiri. */
@@ -253,6 +287,8 @@ declare const cascadn: {
   PROVIDER_STATICALLY: typeof PROVIDER_STATICALLY;
   PROVIDER_GITHACK: typeof PROVIDER_GITHACK;
   PROVIDER_GITHUB_RAW: typeof PROVIDER_GITHUB_RAW;
+  PROVIDER_UNPKG: typeof PROVIDER_UNPKG;
+  PROVIDER_ESM_RUN: typeof PROVIDER_ESM_RUN;
   MemoryCache: typeof MemoryCache;
   CDNError: typeof CDNError;
   ParseError: typeof ParseError;

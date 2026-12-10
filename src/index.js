@@ -8,6 +8,8 @@ import {
   PROVIDER_STATICALLY,
   PROVIDER_GITHACK,
   PROVIDER_GITHUB_RAW,
+  PROVIDER_UNPKG,
+  PROVIDER_ESM_RUN,
 } from "./providers.js";
 import { MemoryCache } from "./cache.js";
 import { CDNError, ParseError, FetchError } from "./errors.js";
@@ -42,6 +44,8 @@ export {
   PROVIDER_STATICALLY,
   PROVIDER_GITHACK,
   PROVIDER_GITHUB_RAW,
+  PROVIDER_UNPKG,
+  PROVIDER_ESM_RUN,
 };
 export { PROVIDERS as providers, DEFAULT_PROVIDER_ORDER };
 
@@ -59,6 +63,8 @@ const cascadn = {
   PROVIDER_STATICALLY,
   PROVIDER_GITHACK,
   PROVIDER_GITHUB_RAW,
+  PROVIDER_UNPKG,
+  PROVIDER_ESM_RUN,
   MemoryCache,
   CDNError,
   ParseError,

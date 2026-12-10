@@ -15,15 +15,17 @@
   <a href="https://www.typescriptlang.org"><img alt="TypeScript types" src="https://img.shields.io/npm/types/cascadn?style=flat-square&amp;color=3178c6"></a>
 </p>
 
-A library that converts GitHub URLs into **CDN links** (jsDelivr, Statically, GitHack, GitHub Raw) and fetches the JSON with **automatic fallback** and caching:
+A library that converts Git URLs (GitHub, GitLab, Bitbucket, Gist) and package URLs (NPM, WordPress) into **CDN links** (jsDelivr, Statically, GitHack, unpkg, ESM.run) and fetches the JSON with **automatic fallback** and caching:
 
 ```
 jsDelivr  ->  Statically  ->  GitHack  ->  GitHub Raw
 ```
 
-If one CDN fails (HTTP error, timeout, network failure, or a non-JSON response), the library automatically tries the next one. The final result is parsed JSON, along with information about which provider served it.
+If one CDN fails (HTTP error, timeout, network failure, or a non-JSON response), the library automatically tries the next one. It also provides metadata like file size limits and provider descriptions, making it perfect for both browser-side and server-side applications.
 
 - Zero dependency, ESM, Node 18+ / modern browsers
+- Supports **GitHub, GitLab, Bitbucket, Gist, NPM, and WordPress**
+- Multi-provider support: **jsDelivr, Statically, GitHack, unpkg, ESM.run, and GitHub Raw**
 - Configurable: provider order, timeout, retries, headers, cache adapter, custom providers
 - In-memory cache based on TTL + LRU, swappable with your own adapter (Redis/localStorage)
 - Single-flight: identical concurrent requests are merged into one
@@ -92,8 +94,13 @@ buildCdnUrls("https://github.com/user/repo/blob/main/data.json", {
   "ok": true,
   "provider": "jsdelivr",
   "providerName": "jsDelivr",
+  "displayName": "cdn.jsdelivr.net",
   "cdnUrl": "https://cdn.jsdelivr.net/gh/user/repo@main/data.json",
   "data": { "hello": "world" },
+  "maxSize": "20MB",
+  "description": "Layanan CDN tercepat dan paling populer untuk proyek open source.",
+  "pros": ["Cepat & Stabil", "Global Edge", "Populer"],
+  "cons": ["Limit file 20MB"],
   "source": {
     "type": "github",
     "owner": "user",
@@ -117,9 +124,13 @@ buildCdnUrls("https://github.com/user/repo/blob/main/data.json", {
 | --- | --- |
 | `ok` | `true` on success, `false` on the failure envelope |
 | `provider` / `providerName` | Id and name of the provider that served the request |
+| `displayName` | Display host name (e.g., `cdn.jsdelivr.net`) |
 | `cdnUrl` | The CDN URL actually used |
 | `data` | The parsed JSON content (or raw text when `parseJson: false`) |
-| `source.githubUrl` | The canonical GitHub URL of the source |
+| `maxSize` | File size limit (e.g., `20MB`, `100MB+`) |
+| `description` | Brief provider description |
+| `pros` / `cons` | Provider advantages and disadvantages |
+| `source` | Normalized source descriptor |
 | `attempts` | Attempt history for each provider, useful for logging |
 | `jsonRepaired` | `true` when the body had to be repaired before it could be parsed |
 | `cached` | `true` when the result came from cache |
@@ -200,21 +211,47 @@ Repair is part of the cache key, so repaired and strict responses never collide.
 
 ## Accepted Input Formats
 
+The library automatically detects the source type from the input string:
+
+### Git Repositories
 ```js
+// GitHub
 parseSource("https://github.com/user/repo/blob/main/data.json");
-parseSource("https://github.com/user/repo/raw/main/data.json");
 parseSource("https://raw.githubusercontent.com/user/repo/main/data.json");
-parseSource("https://raw.githubusercontent.com/user/repo/refs/heads/main/data.json");
+
+// GitLab
+parseSource("https://gitlab.com/user/repo/-/blob/main/data.json");
+
+// Bitbucket
+parseSource("https://bitbucket.org/user/repo/src/main/data.json");
+
+// Gist
+parseSource("https://gist.github.com/user/gist-id");
+```
+
+### Packages & Others
+```js
+// NPM
+parseSource("https://www.npmjs.com/package/cascadn");
+parseSource("https://www.npmjs.com/package/cascadn/v/1.0.0");
+
+// WordPress
+parseSource("https://wordpress.org/plugins/wp-slimstat/");
+parseSource("https://wordpress.org/themes/twentytwentyfour/");
+
+// CDN URLs (converted back to source)
 parseSource("https://cdn.jsdelivr.net/gh/user/repo@main/data.json");
 parseSource("https://cdn.statically.io/gh/user/repo@main/data.json");
 parseSource("https://raw.githack.com/user/repo/main/data.json");
-
-// or an object
-parseSource({ owner: "user", repo: "repo", ref: "main", path: "data.json" });
-parseSource({ user: "user", repo: "repo", branch: "dev", path: "a.json" }); // alias
 ```
 
-> Note: branch names containing `/` (e.g. `feature/x`) cannot be distinguished from the file path in a URL. Use the object input `{ ref: "feature/x", path: "..." }` for that case.
+### Object Input
+```js
+parseSource({ type: "github", owner: "user", repo: "repo", ref: "main", path: "data.json" });
+parseSource({ type: "npm", packageName: "cascadn", version: "latest", path: "package.json" });
+```
+
+> Note: For Git sources, branch names containing `/` (e.g. `feature/x`) cannot be distinguished from the file path in a URL. Use the object input `{ ref: "feature/x", path: "..." }` for that case.
 
 ## Configuration
 
@@ -474,12 +511,14 @@ Be aware that with `jsonRepair: false` such a body now yields an `ok: false` env
 
 The cache key now also includes the repair mode. The cache is in-memory only, so there is nothing to migrate.
 
-### New in 2.1
+### New in 2.2
 
 | Addition | Description |
 | --- | --- |
-| `githack` provider | Added support for `raw.githack.com` |
-| Provider Constants | Exported `PROVIDER_JSDELIVR`, `PROVIDER_STATICALLY`, `PROVIDER_GITHACK`, `PROVIDER_GITHUB_RAW` |
+| Multi-Source Parsing | Added support for GitLab, Bitbucket, Gist, NPM, and WordPress URLs in `parseSource`. |
+| Metadata | `buildCdnUrls` now returns `displayName`, `maxSize`, `description`, `pros`, and `cons` for each provider. |
+| New Providers | Added `unpkg` and `esm-run` as built-in providers. |
+| Auto-Filtering | `buildCdnUrls` now automatically filters providers that support the specific source type. |
 
 ## License
 

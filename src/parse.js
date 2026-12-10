@@ -28,45 +28,97 @@ function splitRefAndPath(rest) {
   return { ref: body.slice(0, separator), path: body.slice(separator + 1) };
 }
 
-function finalize({ owner, repo, ref, path }, original) {
-  const cleanPath = stripSlashes(path);
-  const cleanOwner = String(owner || "").trim();
-  const cleanRepo = stripGitSuffix(String(repo || "").trim());
+function finalize(data, original) {
+  const { type = "github" } = data;
 
-  if (!cleanOwner || !cleanRepo) {
-    throw new ParseError("Owner dan repo tidak dapat ditentukan dari sumber yang diberikan", original);
+  if (type === "github" || type === "gitlab" || type === "bitbucket") {
+    const cleanPath = stripSlashes(data.path);
+    const cleanOwner = String(data.owner || data.user || "").trim();
+    const cleanRepo = stripGitSuffix(String(data.repo || "").trim());
+
+    if (!cleanOwner || !cleanRepo) {
+      throw new ParseError("Owner dan repo tidak dapat ditentukan dari sumber yang diberikan", original);
+    }
+    if (!cleanPath) {
+      throw new ParseError("Path file tidak dapat ditentukan dari sumber yang diberikan", original);
+    }
+
+    const cleanRef = String(data.ref || data.branch || DEFAULT_REF).trim() || DEFAULT_REF;
+
+    const result = {
+      type,
+      owner: cleanOwner,
+      repo: cleanRepo,
+      ref: cleanRef,
+      path: cleanPath,
+    };
+
+    if (type === "github") {
+      result.githubUrl = `https://github.com/${cleanOwner}/${cleanRepo}/blob/${cleanRef}/${cleanPath}`;
+    }
+
+    return result;
   }
-  if (!cleanPath) {
-    throw new ParseError("Path file tidak dapat ditentukan dari sumber yang diberikan", original);
+
+  if (type === "gist") {
+    const cleanOwner = String(data.owner || data.user || "").trim();
+    const cleanGistId = String(data.gistId || "").trim();
+    const cleanPath = stripSlashes(data.path || "");
+    const cleanCommit = String(data.commit || "").trim();
+
+    if (!cleanOwner || !cleanGistId) {
+      throw new ParseError("Owner dan Gist ID tidak dapat ditentukan", original);
+    }
+
+    return {
+      type: "gist",
+      owner: cleanOwner,
+      gistId: cleanGistId,
+      commit: cleanCommit || "main",
+      path: cleanPath,
+    };
   }
 
-  const cleanRef = String(ref || DEFAULT_REF).trim() || DEFAULT_REF;
+  if (type === "npm") {
+    const cleanPackage = String(data.packageName || "").trim();
+    const cleanVersion = String(data.version || "latest").trim() || "latest";
+    const cleanPath = stripSlashes(data.path || "");
 
-  return {
-    type: "github",
-    owner: cleanOwner,
-    repo: cleanRepo,
-    ref: cleanRef,
-    path: cleanPath,
-    // URL GitHub kanonik, selalu tersedia walaupun input berupa objek.
-    githubUrl: `https://github.com/${cleanOwner}/${cleanRepo}/blob/${cleanRef}/${cleanPath}`,
-  };
+    if (!cleanPackage) {
+      throw new ParseError("Nama paket NPM tidak dapat ditentukan", original);
+    }
+
+    return {
+      type: "npm",
+      packageName: cleanPackage,
+      version: cleanVersion,
+      path: cleanPath,
+    };
+  }
+
+  if (type === "wp-plugin" || type === "wp-theme") {
+    const cleanProject = String(data.project || "").trim();
+    const cleanVersion = String(data.version || "trunk").trim() || "trunk";
+    const cleanPath = stripSlashes(data.path || "");
+
+    if (!cleanProject) {
+      throw new ParseError("Nama proyek WordPress tidak dapat ditentukan", original);
+    }
+
+    return {
+      type,
+      project: cleanProject,
+      version: cleanVersion,
+      path: cleanPath,
+    };
+  }
+
+  throw new ParseError(`Tipe sumber tidak dikenal: ${type}`, original);
 }
 
 function fromObject(input) {
-  const owner = input.owner ?? input.user ?? input.username;
-  const repo = input.repo ?? input.repository ?? input.name;
-  const ref = input.ref ?? input.branch ?? input.version ?? DEFAULT_REF;
-  const path = input.path ?? input.file ?? "";
-
-  if (!owner || !repo) {
-    throw new ParseError('Input objek membutuhkan "owner" (atau "user") dan "repo"');
-  }
-  if (!path) {
-    throw new ParseError('Input objek membutuhkan "path"');
-  }
-
-  return finalize({ owner, repo, ref, path }, null);
+  const type = input.type || "github";
+  return finalize({ ...input, type }, null);
 }
 
 const GITHUB_PAGE = /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s]+)\/(?:blob|raw)\/(.+)$/i;
@@ -75,12 +127,18 @@ const JSDELIVR_GH = /^https?:\/\/cdn\.jsdelivr\.net\/gh\/([^/\s]+)\/([^/@\s]+)(?
 const STATICALLY_GH = /^https?:\/\/cdn\.statically\.io\/gh\/([^/\s]+)\/([^/@\s]+)(?:@([^/\s]+))?\/(.+)$/i;
 const GITHACK_GH = /^https?:\/\/raw\.githack\.com\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)\/(.+)$/i;
 
+const GITLAB_PAGE = /^https?:\/\/(?:www\.)?gitlab\.com\/([^/\s]+)\/([^/\s]+)\/-\/blob\/([^/\s]+)\/(.+)$/i;
+const BITBUCKET_PAGE = /^https?:\/\/(?:www\.)?bitbucket\.org\/([^/\s]+)\/([^/\s]+)\/src\/([^/\s]+)\/(.+)$/i;
+const GIST_PAGE = /^https?:\/\/gist\.github\.com\/([^/\s]+)\/([^/\s]+)(?:\/raw\/([^/\s]+)\/(.+))?$/i;
+const NPM_PAGE = /^https?:\/\/(?:www\.)?npmjs\.com\/package\/([^/\s]+)(?:\/v\/([^/\s]+))?$/i;
+const WP_PLUGIN_PAGE = /^https?:\/\/(?:www\.)?wordpress\.org\/plugins\/([^/\s]+)\/?$/i;
+const WP_THEME_PAGE = /^https?:\/\/(?:www\.)?wordpress\.org\/themes\/([^/\s]+)\/?$/i;
+
 /**
- * Menormalkan berbagai bentuk input GitHub menjadi deskriptor sumber kanonik.
- * Menerima URL GitHub, URL raw, URL CDN, atau objek { owner, repo, ref, path }.
+ * Menormalkan berbagai bentuk input (GitHub, GitLab, Bitbucket, NPM, dll) menjadi deskriptor sumber kanonik.
  *
- * @param {string | { owner?: string, user?: string, repo?: string, ref?: string, branch?: string, version?: string, path?: string }} input
- * @returns {{ type: "github", owner: string, repo: string, ref: string, path: string, original: string | null }}
+ * @param {string | object} input
+ * @returns {object}
  */
 export function parseSource(input) {
   if (input === null || input === undefined) {
@@ -94,26 +152,51 @@ export function parseSource(input) {
   const cleaned = stripQueryAndHash(raw);
   let match;
 
+  // GitHub
   if ((match = cleaned.match(GITHUB_PAGE))) {
     const { ref, path } = splitRefAndPath(match[3]);
-    return finalize({ owner: match[1], repo: match[2], ref, path }, raw);
+    return finalize({ type: "github", owner: match[1], repo: match[2], ref, path }, raw);
   }
-
   if ((match = cleaned.match(GITHUB_RAW_HOST))) {
     const { ref, path } = splitRefAndPath(match[3]);
-    return finalize({ owner: match[1], repo: match[2], ref, path }, raw);
+    return finalize({ type: "github", owner: match[1], repo: match[2], ref, path }, raw);
   }
-
   if ((match = cleaned.match(JSDELIVR_GH))) {
-    return finalize({ owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
+    return finalize({ type: "github", owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
   }
-
   if ((match = cleaned.match(STATICALLY_GH))) {
-    return finalize({ owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
+    return finalize({ type: "github", owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
+  }
+  if ((match = cleaned.match(GITHACK_GH))) {
+    return finalize({ type: "github", owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
   }
 
-  if ((match = cleaned.match(GITHACK_GH))) {
-    return finalize({ owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
+  // GitLab
+  if ((match = cleaned.match(GITLAB_PAGE))) {
+    return finalize({ type: "gitlab", owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
+  }
+
+  // Bitbucket
+  if ((match = cleaned.match(BITBUCKET_PAGE))) {
+    return finalize({ type: "bitbucket", owner: match[1], repo: match[2], ref: match[3], path: match[4] }, raw);
+  }
+
+  // Gist
+  if ((match = cleaned.match(GIST_PAGE))) {
+    return finalize({ type: "gist", owner: match[1], gistId: match[2], commit: match[3], path: match[4] }, raw);
+  }
+
+  // NPM
+  if ((match = cleaned.match(NPM_PAGE))) {
+    return finalize({ type: "npm", packageName: match[1], version: match[2] }, raw);
+  }
+
+  // WP
+  if ((match = cleaned.match(WP_PLUGIN_PAGE))) {
+    return finalize({ type: "wp-plugin", project: match[1] }, raw);
+  }
+  if ((match = cleaned.match(WP_THEME_PAGE))) {
+    return finalize({ type: "wp-theme", project: match[1] }, raw);
   }
 
   throw new ParseError(`Sumber tidak didukung: ${raw}`, raw);
